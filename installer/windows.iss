@@ -1,6 +1,6 @@
 [Setup]
 AppName=AroundSend
-AppVersion=1.0.0
+AppVersion=1.2.0
 DefaultDirName={autopf}\AroundSend
 OutputDir=..
 OutputBaseFilename=AroundSend-Setup
