@@ -1,0 +1,20 @@
+name: aroundsend
+publish_to: none
+version: 1.0.0+1
+environment: {sdk: '>=3.4.0 <4.0.0'}
+dependencies:
+  flutter: {sdk: flutter}
+  file_picker: ^8.1.7
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1
+flutter_launcher_icons:
+  android: true
+  windows: {generate: true, icon_size: 256}
+  image_path: assets/icon.png
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Figtree
+      fonts: [{asset: fonts/Figtree.ttf}]
