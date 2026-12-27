@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AroundSend V2: file sharing UI demo</title>
+<meta name="claude:search" content="A clickable dark UI demo of AroundSend, a local network file sharing app, in desktop and phone layouts. It shows animated send and receive with speed, time and size, a how-to guide, developer info and an update popup. All transfers are simulated.">
+<style>
+:root{--bg:#0a0a0a;--win:#121212;--card:#1c1c1c;--line:#2e2e2e;--tx:#eef0fa;--mu:#8f97b8;--ac:#ffb454;color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 Figtree,system-ui,sans-serif;padding:14px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:var(--card);border-radius:8px;padding:9px 14px;transition:filter .15s,color .15s,background .15s}
+button:hover{filter:brightness(1.25)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h2{font-size:22px;font-weight:600;margin-bottom:14px}h3{font-size:14px;font-weight:600;margin:22px 0 8px}
+.mu{color:var(--mu);font-size:12.5px}
+.pri{background:var(--ac);color:var(--onac,#1c1408);font-weight:600}
+.top{display:flex;gap:6px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
+.top .on{box-shadow:inset 0 0 0 1px #dca55a;color:#dca55a}
+#app{position:relative;margin:auto;background:var(--win);border:1px solid var(--line);overflow:hidden;display:grid}
+header{display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:12px;color:var(--mu)}
+main{overflow:auto;min-height:0;min-width:0;scrollbar-width:thin}
+nav{display:flex;align-items:center}
+.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800}.logo{width:28px;height:28px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:7px;background:none;color:var(--mu)}
+.tabs button.on{color:var(--ac)}
+
+/* desktop: top bar with underline tabs */
+.desk{max-width:940px;height:640px;border-radius:12px;grid-template:34px 56px minmax(0,1fr)/minmax(0,1fr)}
+.desk nav{gap:22px;padding:0 24px;border-bottom:1px solid var(--line)}
+.desk .tabs{display:flex;align-self:stretch}
+.desk .tabs button{border-radius:0;padding:0 12px;font-size:13.5px;border-bottom:2px solid transparent}
+.desk .tabs button.on{border-bottom-color:var(--ac);color:var(--tx)}
+.desk .tabs svg{width:16px;height:16px}
+.desk .tabs button.on svg{color:var(--ac)}
+.desk .upd{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px}
+.desk main{padding:28px 32px}
+
+/* phone: icon with name on every item */
+.phone{max-width:380px;height:740px;border-radius:40px;border:7px solid #232323;grid-template:40px minmax(0,1fr) 72px/minmax(0,1fr)}
+.phone header{padding:0 24px}
+.phone main{padding:8px 16px 20px}
+.phone nav{order:3;border-top:1px solid var(--line);padding:0 6px}
+.phone .brand{display:none}
+.phone .tabs{display:grid;grid-template-columns:repeat(5,1fr);width:100%}
+.phone .tabs button{flex-direction:column;gap:3px;padding:5px 0;background:none;font-size:11.5px}
+.phone .tabs svg{width:46px;height:28px;padding:4px 0;border-radius:20px}
+.phone .tabs button.on{font-weight:600}
+.phone .tabs button.on svg{background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.appname{display:none}.phone .appname{display:flex;margin-bottom:22px}
+
+/* receive: left aligned, no centre logo */
+.recv{max-width:620px}
+.state{display:flex;align-items:center;gap:8px;color:var(--mu)}
+.state i{width:8px;height:8px;border-radius:50%;background:#777}
+.live .state i{background:#4fd6a8}
+.recv h1{font-size:44px;line-height:1.08;font-weight:800;letter-spacing:-.02em;margin:10px 0 4px;overflow-wrap:anywhere}
+.flight{position:relative;width:440px;height:96px;margin:16px 0 24px;--route:path("M14 26C130 -14 230 118 404 60")}
+.flight.at-phone{width:320px;--route:path("M14 26C90 -14 170 118 284 60")}
+.flight>svg{width:100%;height:100%;stroke:var(--line);stroke-width:2}
+.flight>svg path{stroke-dasharray:5 7;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.plane{position:absolute;left:0;top:0;width:30px;height:30px;offset-path:var(--route);offset-distance:45%;animation:fly 2.6s ease-in-out infinite}
+.plane svg{display:block;width:30px;height:30px;fill:var(--ac);stroke:none}
+@keyframes fly{0%{offset-distance:0%;opacity:0}12%,82%{opacity:1}92%,100%{offset-distance:96%;opacity:0}}
+.flight b{position:absolute;right:6px;top:40px;width:30px;height:38px;border-radius:4px;background:var(--ac) linear-gradient(#0007,#0007) 7px 18px/16px 3px no-repeat;clip-path:polygon(0 0,64% 0,100% 28%,100% 100%,0 100%);animation:land 2.6s infinite}
+.flight b::after{content:"";position:absolute;left:7px;top:26px;width:12px;height:3px;background:#0007}
+@keyframes land{0%,80%{transform:scale(0)}90%{transform:scale(1.25)}97%{transform:scale(1)}100%{transform:scale(0)}}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:none;border-radius:0;border-top:1px solid var(--line);padding:17px 2px;font-size:15px}
+.menu button:hover{color:var(--ac)}.menu svg{color:var(--ac)}
+.desk .recv{padding-top:24px}.phone .recv h1{font-size:36px}
+
+.recv,.narrow,.group,.group~*{margin-inline:auto}
+
+/* send */
+.send{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.phone .send{grid-template-columns:minmax(0,1fr);gap:22px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;margin-bottom:8px}.send h3{margin:0}
+.panel{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}
+.phone .types{grid-template-columns:repeat(3,1fr)}
+.types button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border-radius:0;background:var(--win);font-size:12.5px}
+.types button:hover{background:var(--card);filter:none}.types svg{color:var(--ac)}
+.types [data-add=App] svg{stroke-width:2.8}
+.list{border-top:1px solid var(--line);padding:0 12px}.list .row:last-child,.panel>.row:last-child{border-bottom:0}
+.empty{border-top:1px solid var(--line);text-align:center;padding:30px 14px}
+.panel>.row{padding:12px;gap:10px}
+.ava{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--card);color:var(--ac);flex:none}
+.online::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#35b88a;margin-right:5px;vertical-align:1px}
+.panel .pri{display:flex;align-items:center;gap:6px;font-size:13px;padding:7px 12px}.panel .pri svg{width:15px;height:15px}
+.duo{display:grid;grid-template-columns:1fr 1.35fr;gap:8px;margin-top:10px}
+.duo button{background:none;border:1px solid var(--line);padding:10px 8px;font-size:13px}.duo button:hover{border-color:var(--ac);filter:none}.duo svg{width:17px;height:17px;color:var(--ac)}
+.help{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}.help button{background:none;color:var(--ac);font-size:12.5px;padding:6px 0;flex:none}
+.phone .help{flex-direction:column;gap:2px;text-align:center}.phone .help p{margin:0;font-size:12.5px;line-height:1.5;text-wrap:balance}
+
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:54px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}.row>svg{color:var(--ac)}
+.row>b{width:20px;color:var(--ac);font-size:16px}
+.sendbar{display:flex;gap:2px}
+.ib{width:34px;height:34px;padding:0;display:grid;place-items:center;background:none}
+.ib:hover{background:var(--card)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.heart{background:none;color:var(--ac);font-size:17px;padding:6px 8px}
+.row .pri{padding:7px 16px}
+.center,.c{text-align:center}.center p{margin-top:8px}
+.narrow{max-width:600px}.narrow>button{margin-top:14px}
+
+/* settings: flat list */
+.upline{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--card);margin-bottom:6px}
+.upline>div{flex:1}.sm{padding:6px 12px;font-size:12px}
+.group{max-width:600px}
+select,input:not([type=checkbox]){font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:150px}
+.row input:not([type=checkbox]){width:130px;min-width:0}
+input[type=checkbox]{accent-color:var(--ac);width:17px;height:17px;flex:none}
+.sw{width:42px;height:24px;padding:3px;border-radius:20px;background:var(--line);flex:none}
+.sw::after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#fff;transition:margin .15s}
+.sw.y{background:var(--ac)}.sw.y::after{margin-left:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;max-width:600px}
+.about{margin-top:28px}.about .logo{margin:auto;display:block}.foot{font-weight:600;margin-top:8px}
+
+/* dialogs */
+#modal{position:absolute;inset:0;background:#000000c4;display:none;place-items:safe center;padding:16px;z-index:2;overflow:auto}
+#modal>div{width:100%;max-width:340px;padding:20px;border-radius:14px;background:var(--win);border:1px solid var(--line);animation:pop .2s ease-out}
+@keyframes pop{from{transform:translateY(10px);opacity:0}}
+.phone #modal{place-items:end center;padding:0}
+.phone #modal>div{max-width:none;border-width:1px 0 0;border-radius:20px 20px 0 0}
+#modal h2{font-size:17px;margin-bottom:12px}
+#modal>div>input{width:100%;max-width:none}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.acts button{white-space:nowrap}
+.center .acts{justify-content:center}.phone .acts button{flex:1}
+.flow{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
+.end{width:68px;text-align:center;font-size:11.5px;color:var(--mu);overflow-wrap:anywhere}
+.end i{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 5px;border-radius:12px;background:var(--card);color:var(--ac)}
+.track{flex:1;position:relative;height:52px;overflow:hidden}
+.track::before{content:"";position:absolute;left:0;right:0;top:36px;border-top:2px dotted var(--line)}
+.pipe{position:absolute;inset:0}
+.pipe b{position:absolute;top:24px;left:-18px;width:17px;height:21px;border-radius:3px;background:var(--ac) linear-gradient(#0006,#0006) 4px 9px/9px 2px no-repeat;clip-path:polygon(0 0,62% 0,100% 30%,100% 100%,0 100%);animation:go 1.8s linear infinite}
+.pipe b:nth-child(2){animation-delay:.6s}.pipe b:nth-child(3){animation-delay:1.2s}
+.pipe.rev b{animation-direction:reverse}
+@keyframes go{0%{left:-18px;transform:translateY(0)}50%{transform:translateY(-18px) rotate(8deg)}100%{left:100%;transform:translateY(0)}}
+.paused b{animation-play-state:paused!important}
+.ring{display:flex;align-items:baseline;justify-content:space-between}
+#ring{--p:0}
+#pct{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:6px;background:var(--line);margin:4px 0 12px;background-image:linear-gradient(var(--ac),var(--ac));background-repeat:no-repeat;background-size:calc(var(--p)*1%) 100%}
+.md{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}.md span{width:100px}.md progress{flex:1;height:5px;accent-color:var(--ac)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.stats div{font-weight:600;font-variant-numeric:tabular-nums}.stats p{font-weight:400}
+#lost{text-align:center;margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid var(--ac);color:var(--tx)}#lost:empty{display:none}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}.bar span{display:block;height:100%;background:var(--ac);transition:width .2s linear}
+.pct{font-size:42px;font-weight:800;text-align:center;margin-top:8px}
+.done{display:block;width:56px;height:56px;margin:0 auto 10px;stroke:var(--ac);stroke-width:3}
+#modal>div:has(.done){text-align:center}#modal>div:has(.done) .acts{justify-content:center}
+#modal>div:has(.up){max-width:250px;align-self:center;justify-self:center;border-width:1px;border-radius:14px;text-align:center}.up .logo{margin:0 auto 8px;display:block}#modal>div:has(.up) .acts{justify-content:center}
+.radar{width:36px;height:36px;margin:8px auto 14px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ac);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.qrbox{width:180px;height:180px;margin:4px auto 12px;padding:12px;background:#fff;border-radius:10px}.qrbox svg{display:block;width:100%;height:100%;fill:#111;fill-rule:evenodd;stroke:none}
+#modal>div:has(.qrbox) .acts{justify-content:center}
+#modal:has(.gal){padding:0;place-items:end center}
+#modal>div:has(.gal){max-width:none;max-height:75%;overflow:auto;border-radius:20px 20px 0 0}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gal label{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:6px;font-size:11px;color:#fff;background:hsl(var(--g) 25% 30%);border:2px solid transparent}.gal label:has(:checked){border-color:var(--ac)} 
+#modal>div:has(.offer){max-width:340px;padding:22px}
+.offer{text-align:center}.offer h2{margin:0!important}.offer>p{margin-bottom:16px}
+.ofava{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:var(--card);color:var(--ac)}
+.offer ul{list-style:none;margin:16px 0 8px;padding:2px 12px;background:var(--card);border-radius:10px;text-align:left}
+.offer li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.offer li:first-child{border-top:0}
+.offer li svg{color:var(--ac);width:17px;height:17px}.offer li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.offer li em{font-style:normal;color:var(--mu);font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mini{display:flex;justify-content:center;gap:8px;margin-bottom:14px}.mini button{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12.5px}.mini svg{width:15px;height:15px;color:var(--ac)}
+#modal>div:has(.offer){max-width:340px;padding:22px}
+.phone #modal>div:has(.offer){max-width:none}
+.offer .acts{justify-content:center}.offer .mini{margin-top:14px}
+.code{margin:6px 0 4px}.emo{display:flex;justify-content:center;gap:8px}.emo span{display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:var(--card);font-size:26px}
+.code b{display:block;margin-top:8px;font-size:30px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.who{margin-top:14px;font-weight:600}
+.dots i{display:inline-block;width:4px;height:4px;margin-left:3px;border-radius:50%;background:currentColor;animation:dot 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.2}50%{opacity:1}}
+.panel>.row.peer{gap:8px}
+.peer .info{display:grid;place-items:center;background:none;color:var(--ac);padding:5px}.peer .heart{padding:5px}
+.phone .peer .pri svg{display:none}
+.det h2{margin-bottom:14px!important}#modal>div:has(.det){max-width:360px}.phone #modal>div:has(.det){max-width:none}
+.det .act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border:1px solid var(--line)}
+.act svg{color:var(--ac)}.act b{color:var(--ac);font-size:19px;line-height:20px;font-weight:400}
+.det dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:18px 0}.det dt{color:var(--mu)}.det dd{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.det h3{margin:0 0 6px}.log{font-size:12.5px;border-top:1px solid var(--line);padding-top:8px}
+.tag{position:absolute;top:5px;right:12px;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums}
+.meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.meta span{font-size:10.5px;line-height:1.6;padding:0 6px;border-radius:5px;background:var(--card);color:var(--mu)}
+.phone .tabs{grid-template-columns:repeat(4,1fr)}
+.glink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin:14px 0;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.glink svg{color:var(--ac)}.glink span{flex:1}.glink strong{display:block;font-weight:600}.glink small{color:var(--mu);font-size:12px}.glink i{font-style:normal;font-size:20px;color:var(--mu)}
+.center>.mini{margin:16px 0 0}
+.narrow>.back{display:block;background:none;color:var(--ac);padding:0;margin:0 0 12px}
+.row input[type=color]{width:42px;height:34px;padding:3px;cursor:pointer;flex:none}
+.logo g{stroke:var(--onac,#17130c)}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
+.still *{animation:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:640px){
+body{padding:6px}
+#app.phone{max-width:none;height:calc(100dvh - 90px);min-height:540px;border-width:1px;border-radius:18px}
+#app.desk{height:calc(100dvh - 90px);min-height:540px}
+.desk nav{gap:6px;padding:0 8px}.desk .brand{font-size:0}.desk .tabs button{padding:0 5px;font-size:11.5px}.desk .tabs svg{display:none}.desk .upd{font-size:0;gap:0}
+.desk main{padding:18px 14px}.desk .send{grid-template-columns:minmax(0,1fr)}
+}
+
+/* about and privacy */
+.doc h3{margin:16px 0 4px}.doc p{font-size:13px;line-height:1.6;overflow-wrap:anywhere}.doc h2+p.mu{margin:-10px 0 10px}
+.links{margin-top:12px;border-top:1px solid var(--line)}.links a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-size:13px}.links span{color:var(--ac);overflow-wrap:anywhere}
+.desk #modal>div:has(.doc){max-width:480px}.phone #modal>div:has(.doc){max-height:85%;overflow:auto}
+
+/* fit every screen: size by the app's own width */
+main{container-type:inline-size}
+@container (max-width:680px){.desk .send{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:320px){
+.panel>.row.peer{gap:4px;padding:10px 8px;flex-wrap:wrap}.peer .ava{width:32px;height:32px}
+.peer>div:not(.ava){flex:1 1 calc(100% - 44px)}.peer .heart{margin-left:auto}
+.duo{grid-template-columns:minmax(0,1fr)}.head{flex-wrap:wrap}.recv h1,.phone .recv h1{font-size:30px}
+.flight,.flight.at-phone{max-width:100%}.stats{grid-template-columns:minmax(0,1fr)}}
+#app{container:app/inline-size}
+@container app (max-width:800px){.desk nav{gap:8px;padding:0 10px}.desk .tabs button{padding:0 7px}.desk .upd{font-size:0;gap:0}}
+@container app (max-width:520px){.desk .brand{font-size:0}.desk .tabs button{padding:0 5px;font-size:11.5px}.desk .tabs svg{display:none}}
+@container app (max-width:340px){.desk nav{gap:2px;padding:0 4px}.desk .logo{width:22px;height:22px}.desk .tabs button{padding:0 3px;font-size:11px}.desk .upd{padding:6px}}
+@container (max-width:460px){.desk .flight{width:100%;max-width:320px;--route:path("M14 26C90 -14 170 118 284 60")}}
+@container (max-width:320px){.desk .flight,.flight.at-phone{width:260px;--route:path("M14 26C70 -10 140 110 230 60")}.flight b{right:0}}
+/* links that look like buttons */
+.xbtn{display:block;text-align:center;text-decoration:none;color:inherit;background:var(--card);border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600}
+.xbtn:hover{filter:brightness(1.2)}.xbtn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.xbtn.pri{background:var(--ac);color:var(--onac,#1c1408)}
+.follow{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:360px;margin:16px auto 0}.follow .wide{grid-column:1/-1}
+.doc .xbtn.wide{margin-top:14px}
+.get{margin-top:22px;padding:14px;border:1px solid var(--line);border-radius:12px}.get h3{margin:0 0 4px}.get .xbtn{margin-top:12px}.get .url{margin-top:8px;text-align:center;overflow-wrap:anywhere}
+.xbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;font-size:12.5px;line-height:1.3}.xbtn svg{width:15px;height:15px}
+.follow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}.follow .wide{flex:0 0 auto}.follow .xbtn:first-child{flex-basis:auto}
+.follow .xbtn.pri{margin-inline:max(0px,calc(50% - 90px))}
+.doc .xbtn.wide{display:flex}
+.get .xbtn{display:flex;width:max-content;max-width:100%;margin:12px auto 0}
+.desk .about .logo{width:48px;height:48px}.phone .about .logo{width:36px;height:36px}
+@font-face{font-family:Figtree;font-weight:400;src:url(fonts/400.woff2)}@font-face{font-family:Figtree;font-weight:600;src:url(fonts/600.woff2)}@font-face{font-family:Figtree;font-weight:800;src:url(fonts/800.woff2)}body{padding:0}.top{display:none}#app{max-width:none;height:100vh;border:0;border-radius:0}header{visibility:hidden}.desk{grid-template-rows:0 56px minmax(0,1fr)}.phone{grid-template-rows:env(safe-area-inset-top,28px) minmax(0,1fr) 72px}</style>
+</head>
+<body>
+<div class="top"><button data-v="desk">Desktop (exe)</button><button data-v="phone">Phone (app)</button><button data-a="inc">Simulate incoming file</button></div>
+<div id="app"><header></header><nav></nav><main></main><div id="modal"></div></div>
+<script>
+/* =====================================================================
+   AroundSend BUILD NOTES (for developers and AI coding tools)
+   This file is a UI demo. Nothing is sent over a network; devices,
+   speeds and codes are simulated. Build the real app as described here.
+
+   DEVICE NAME
+   - On first launch pick a random "Adjective Noun" name and save it.
+   - Keep it across restarts. Change it only from Settings (typed or dice).
+
+   NEARBY DEVICES LIST (each row)
+   - Peer's own device name (never a made-up label like "Office PC").
+   - Phone peers show their model (e.g. Redmi Note 12); computers show the
+     OS (Windows, Linux).
+   - Small "#NNN" tag: last part of the peer's local IP address.
+
+   COLOR
+   - Preset accent colors plus "Custom" (system color picker). Save the
+     choice. Button text turns dark or white to stay readable.
+   - Brand Amber is #DCA55A on dark themes and #8A6028 on Light.
+
+   DEVICE DETAILS (info button on each nearby device)
+   - Favorite and Verify (same code rule as below).
+   - Name, model/OS, hashtag, protocol version, HTTP/HTTPS, IP:port.
+   - Logs: when and how the device was found, newest last.
+
+   SENDING
+   1. Sender taps Send: sender sends a request (file count, size, names).
+   2. Sender shows "Waiting for response" with Verify and Cancel.
+   3. Receiver shows Decline / Accept, with Verify and Options.
+   4. Files move only after Accept (or the receiver's Quick save rule).
+      Decline or Cancel ends the request and the selection stays.
+
+   VERIFY CODE (same on both screens, nothing to type)
+   - 4 emoji + 4 digits, derived on each device from the SHA-256 of both
+     devices' public key fingerprints (sorted) plus a fresh nonce from each
+     side for this session.
+   - Exchange nonce commitments (hashes) before revealing the nonces, so a
+     device in the middle cannot search for a matching short code.
+   - Sending to several devices: one code per receiver.
+   - Recommended, not shown in this demo: a "Does not match" button that
+     cancels the transfer.
+   - Demo only: the code depends on the two device names.
+
+   REQUIRE PIN
+   - Real app: the RECEIVER sets the PIN and the SENDER must enter it before
+     the request reaches the receiver. The demo asks on the receiving screen
+     with PIN 1234 only to show the dialog.
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+const qrsvg=()=>{let m='';const f=(x,y)=>`M${x} ${y}h7v7h-7zM${x+1} ${y+1}v5h5v-5zM${x+2} ${y+2}h3v3h-3z`;for(let y=0;y<25;y++)for(let x=0;x<25;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;if((x*7+y*11+x*y*3)%5<2)m+=`M${x} ${y}h1v1h-1z`}return `<div class="qrbox"><svg viewBox="0 0 25 25"><path d="${f(0,0)+f(18,0)+f(0,18)+m}"/></svg></div>`};
+const P={qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2',Receive:'M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0M12 19.500h.01',Send:'M3 4l19 8-19 8 3-8zM6 12h8',Settings:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.5h-3.4l-.5-2.5-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.3-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7z',History:'M3 12a9 9 0 1 0 3-6.700V8M3 3v5h5M12 8v5l3 2',Guide:'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zv14',File:'M6 3h8l4 4v14H6zM14 3v5h4M9 13h6M9 17h6',Media:'M3 5h18v14H3zM3 17l5-5 4 4 3-3 6 6M16 9h.01',Folder:'M3 6h6l2 3h10v10H3z',Text:'M4 6h16M4 10h16M4 14h16M4 18h10',Paste:'M9 4h6v3H9zM9 5H5v16h14V5h-4',App:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',Screenshot:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7h.01',refresh:'M20 11A8 8 0 0 0 5 8M4 3v5h5M4 13a8 8 0 0 0 15 3m1 5v-5h-5',target:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4m0 12v4M2 12h4m12 0h4',heart:'M12 20S3 14 3 8.500C3 4 9 3 12 7c3-4 9-3 9 1.500C21 14 12 20 12 20z',down:'M12 4v11m-5-5 5 5 5-5M5 20h14',dice:'M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',file:'M6 3h8l4 4v14H6zM14 3v5h4',pc:'M3 5h18v11H3zM9 20h6m-3-4v4',mob:'M7 3h10v18H7zM11 18h2'};
+const ic=n=>`<svg viewBox="0 0 24 24"><path d="${P[n]||P.file}"/></svg>`;
+const logo='<svg class="logo" viewBox="0 0 40 40" style="stroke:none"><rect width="40" height="40" rx="11" style="fill:var(--ac)"/><path transform="translate(3.2 3.2) scale(.7)" d="M24 3a21 21 0 1 0 21 21h-7A14 14 0 1 1 24 10z" style="fill:var(--onac,#17130c)"/><path transform="translate(3.2 3.2) scale(.7)" d="M18 15h9l6 6v13H18z" style="fill:var(--onac,#17130c)"/><circle cx="38" cy="10" r="6.500" transform="translate(3.2 3.2) scale(.7)" style="fill:var(--onac,#17130c)"/></svg>';
+const rnd=a=>a[Math.random()*a.length|0];
+const rname=()=>rnd(['Swift','Quiet','Brave','Clever','Sunny','Lucky','Gentle','Bold','Cosmic','Fresh'])+' '+rnd(['Mango','Lychee','Guava','Papaya','Falcon','Tiger','Panda','Otter','Maple','Comet']);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const NK='aroundsend.v2.deviceName';
+const saveName=n=>{try{localStorage.setItem(NK,n)}catch(e){}};
+const firstName=()=>{try{const n=localStorage.getItem(NK);if(n)return n}catch(e){}const n=rname();saveName(n);return n};
+const S={tab:'Receive',view:innerWidth<640?'phone':'desk',ver:'1.0.0',files:[],hist:[],fav:['Quiet Otter'],adv:false,
+o:{Theme:'Matte',Color:'Amber',Custom:'#4da3ff',Language:'System','Device name':firstName(),'Device type':'Auto','Device model':'My device','Save folder':'Downloads',Port:'53317',Network:'All','Discovery timeout':'500','Multicast address':'224.0.0.167',Animations:true,'Quick save for favorites':true,'Save media to gallery':true,'Save to history':true,'Verify checksums':true,Encryption:true,Server:true}};
+const O=S.o,C={Amber:'#dca55a',Emerald:'#2fc98f',Ruby:'#ef5570',Amethyst:'#b57cf0','Rose Pink':'#f49ac1',Tangerine:'#ff7f32',Lime:'#b7e04a',Platinum:'#e5e4e0'};
+const TH={Matte:['#121212','#1c1c1c','#2e2e2e','#ececea','#969592'],Light:['#f6f5f2','#fff','#dddbd5','#1b1a18','#66635d'],Dark:['#000','#141414','#282828','#ececea','#969592']};
+const CH={Theme:Object.keys(TH),Color:[...Object.keys(C),'Custom'],Language:['System','English'],'Device type':['Auto','Phone','Desktop'],Network:['All','Wi-Fi only','Hotspot only']};
+const G=[['General',['Theme','Color','Language','*Always on top','*Minimize to tray','*Autostart','Animations']],['Receive',['Quick save','Quick save for favorites','Require PIN','Save folder','+Save media to gallery','Auto finish','Save to history','Verify checksums']],['Send',['Auto accept in link mode','Create checksums']],['Network',['Server','Device name','!Device type','!Device model','!Port','!Network','!Discovery timeout','!Encryption','!Multicast address']]];
+let timer,T,pend=[],peer='';
+const btn=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
+const row=(i,a,b,end='')=>`<div class="row">${ic(i)}<div>${esc(a)}<p class="mu">${esc(b)}</p></div>${end}</div>`;
+const PEERS=[];
+const QRP={n:'Gentle Lychee',os:'Android',id:161,t:'mob'};
+const peers=()=>[...PEERS,...(S.qrdev?[QRP]:[])];
+const kind=n=>(peers().find(p=>p.n==n)||{t:'mob'}).t;
+let from='',last='',wait=null;
+const code=n=>{let h=2166136261;for(const c of [O['Device name'],n].sort().join('|'))h=Math.imul(h^c.codePointAt(0),16777619)>>>0;
+const E=['🍄','🚀','🌙','🎸','🐼','🍋','⚓','🌵','🎈','🐙','🔑','🍉','⭐','🦊','🎲','🌈'];
+return {e:[0,4,8,12].map(b=>E[h>>>b&15]),d:String(h%10000).padStart(4,'0').replace(/(..)/,'$1 ')}};
+const codeHTML=n=>{const c=code(n);return `<div class="code"><div class="emo">${c.e.map(x=>`<span>${x}</span>`).join('')}</div><b>${c.d}</b></div>`};
+function waiting(){const w=wait;modal(`<div class="offer"><span class="ofava">${ic(w.many?'Send':kind(w.peer))}</span><h2>${esc(w.label)}</h2><p class="mu">Waiting for response<span class="dots"><i></i><i></i><i></i></span></p><div class="mini">${btn('verify',`<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg>Verify`)}</div><div class="two">${btn('stop','Cancel')}${btn('accepted','Simulate accept','pri')}</div></div>`)}
+const seen=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+function details(n){const p=peers().find(x=>x.n==n),ip=p.ip,pr=O.Encryption?'HTTPS':'HTTP',f=S.fav.includes(n);
+modal(`<div class="det"><h2>Device Details</h2><div class="two"><button class="act" data-dfav="${n}" aria-pressed="${f}"><b>${f?'♥':'♡'}</b>Favorite</button><button class="act" data-dverify="${n}">${SHIELD}Verify</button></div><dl>${[['Name',n],['Device',p.os],['Hashtag','#'+p.id],['Version','Protocol v1.0'],['Protocol',pr],['Address',ip+':'+esc(O.Port)]].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><h3>Logs</h3><p class="log">[${seen}] Discovered via ${pr} (${ip})</p><div class="acts">${btn('stop','Close')}</div></div>`)}
+const SHIELD='<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg>';
+const total=f=>f.reduce((s,x)=>s+x[1],0);
+const set=k=>{const v=O[k];
+if(k=='Server')return btn('restart','↻ Restart')+btn('server',v?'■ Stop':'▶ Start');
+if(CH[k])return (k=='Color'&&v=='Custom'?`<input type="color" data-k="Custom" value="${O.Custom}" aria-label="Pick custom color" title="Pick custom color">`:'')+`<select data-k="${k}" aria-label="${k}">${CH[k].map(x=>`<option${x==v?' selected':''}>${x}</option>`).join('')}</select>`;
+if(k=='Device name')return `<input data-k="${k}" value="${esc(v)}" aria-label="${k}"><button data-a="rand" aria-label="Random name" title="Random name">${ic('dice')}</button>`;
+if(typeof v=='string')return `<input data-k="${k}" value="${esc(v)}" aria-label="${k}">`;
+return `<button data-tg="${k}" role="switch" aria-checked="${!!v}" aria-label="${k}" class="sw ${v?'y':''}"></button>`};
+const guideLink=()=>btn('Guide',`${ic('Guide')}<span><strong>How to use</strong><small>See guide</small></span><i>›</i>`,'glink');
+const V={
+Receive:()=>`<div class="appname brand">${logo}AroundSend</div><div class="recv ${O.Server?'live':''}"><p class="state"><i></i>${O.Server?'Ready to receive':'Server stopped'}</p><h1>${esc(O['Device name'])}</h1><p class="mu">#152</p><div class="flight at-${S.view}" aria-hidden="true"><svg viewBox="0 0 ${S.view=='desk'?440:320} 96"><path d="${S.view=='desk'?'M14 26C130 -14 230 118 404 60':'M14 26C90 -14 170 118 284 60'}"/></svg>${O.Server?'<span class="plane"><svg viewBox="0 0 24 24"><path d="M2 4l20 8-20 8 4-8z"/></svg></span><b></b>':''}</div><div class="menu">${btn('link',ic('globe')+'Receive via link')}${btn('hist',ic('History')+'History')}${btn('info',ic('info')+'Device info')}</div>${S.view=='phone'?guideLink():''}</div>`,
+Send:()=>`<div class="send"><section><div class="head"><h3>Selection</h3><span class="mu">${S.files.length} item, ${total(S.files).toFixed(2)} GB</span></div><div class="panel"><div class="types">${(S.view=='phone'?['File','Media','Folder','Text','Paste','App']:['File','Folder','Text','Paste']).map(x=>`<button data-add="${x}">${ic(x)}<span>${x}</span></button>`).join('')}</div>${S.files.length?`<div class="list">${S.files.map((f,i)=>row('file',f[0],f[1]+' GB',`<button class="ib" data-rm="${i}" aria-label="Remove">✕</button>`)).join('')}</div>`:`<p class="empty mu">Nothing selected yet. Choose what to send.${S.view=='desk'?'<br>You can also drag files here.':''}</p>`}</div></section><section><div class="head"><h3>Nearby devices</h3><div class="sendbar">${[['scan','refresh','Scan again'],['ip','target','Send to IP address'],['favs','heart','Favorites'],['qrc','qr','QR Connect'],['tab-set','Settings','Settings']].map(([a,i,t])=>`<button data-a="${a}" class="ib" title="${t}" aria-label="${t}">${ic(i)}</button>`).join('')}</div></div><div class="panel">${peers().map(p=>`<div class="row peer"><span class="ava">${ic(p.t)}</span><div>${p.n}<p class="meta"><span>${p.os}</span><span>#${p.id}</span></p></div><button class="heart" data-fav="${p.n}" aria-label="Favorite">${S.fav.includes(p.n)?'♥':'♡'}</button><button class="info" data-info="${p.n}" aria-label="Device details" title="Device details">${ic('info')}</button><button class="pri" data-send="${p.n}">${ic('Send')}Send</button></div>`).join('')}</div><div class="duo">${btn('link',ic('globe')+'<span>Share via link</span>','pill')}${btn('many',ic('Send')+'<span>Send to multiple devices</span>','pill')}</div><div class="help"><p class="mu">Make sure both devices are on the same Wi-Fi.</p>${btn('trouble','Troubleshoot')}</div></section></div>`,
+History:()=>`<div class="narrow"><h2>History</h2>${S.hist.map(h=>row('file',h[0],h[1],btn('open','Open'))).join('')||'<p class="mu">No transfers yet.</p>'}${S.hist.length?btn('clear','Clear all'):''}</div>`,
+Guide:()=>`<div class="narrow">${S.view=='phone'?btn('gback','‹ Back','back'):''}<h2>How to use</h2>${['Connect both devices to the same Wi-Fi or hotspot.','Open the app on both.','Choose files in Send, then pick a device.','Tap Accept on the other device.','Device missing? Allow port 53317 and turn off VPN.'].map((s,i)=>`<div class="row"><b>${i+1}</b><div>${s}</div></div>`).join('')}${getApp()}</div>`,
+Settings:()=>`<div class="group"><h2>Settings</h2>${S.view=='phone'?guideLink():''}<div class="upline">${logo}<div>AroundSend ${S.ver}<p class="mu">${'Version '+S.ver}</p></div>${btn('upd','Check update','pri sm')}</div><div class="row"><div>Advanced settings</div><button data-a="adv" role="switch" aria-checked="${S.adv}" aria-label="Advanced settings" class="sw ${S.adv?'y':''}"></button></div>${G.map(([h,l])=>`<h3>${h}</h3>`+l.filter(k=>!(k[0]=='*'&&S.view!='desk')&&!(k[0]=='+'&&S.view!='phone')&&!(k[0]=='!'&&!S.adv)).map(k=>{k=k.replace(/^[*+!]/,'');return `<div class="row"><div>${k}</div>${set(k)}</div>`}).join('')).join('')}<h3>Other</h3><div class="chips">${['About','Guide','Privacy','Changelog'].map(x=>btn(x,x)).join('')}</div><div class="center about">${logo}<p class="foot">AroundSend ${S.ver}</p><p class="mu">Developer: Zetheres Maverick</p><div class="follow">${ext(REPO,XI.star+'Star us on GitHub','pri wide')}${ext('https://t.me/Zetheres',XI.tg+'Developer Telegram')}${ext('https://github.com/zetheres',XI.gh+'Developer GitHub')}</div></div></div>`};
+const REPO='https://github.com/zetheres/AroundSend';
+const ext=(u,t,c='')=>`<a class="xbtn ${c}" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+const xi=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const XI={star:xi('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>'),tg:xi('<path d="M21 4L3 11l7 3 3 7zM10 14l11-10"/>'),gh:xi('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>'),down:xi('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>')};
+const getApp=()=>{const ph=S.view=='phone';return `<div class="get"><h3>${ph?'Get AroundSend for your computer':'Get AroundSend for your phone'}</h3><p class="mu">${ph?'Open this link on your computer and download the latest desktop app.':'Open this link on your phone and download the latest app.'}</p>${ext(REPO+'/releases/latest',XI.down+(ph?'Download desktop app':'Download phone app'),'pri')}</div>`};
+const DEV='<div class="links">'+[['Telegram','https://t.me/Zetheres','t.me/Zetheres'],['GitHub','https://github.com/zetheres','github.com/zetheres'],['Website','https://zetheres.pages.dev/','zetheres.pages.dev']].map(([n,u,t])=>`<a href="${u}" target="_blank" rel="noopener noreferrer"><b>${n}</b><span>${t}</span></a>`).join('')+'</div>';
+const docSec=a=>a.map(([h,t])=>`<h3>${h}</h3><p>${t}</p>`).join('');
+const ABOUT=()=>'<div class="doc"><h2>About AroundSend</h2><p>AroundSend sends files, folders and text directly between phones and computers on the same Wi-Fi or hotspot. No account, cable or internet connection is needed to transfer.</p>'+docSec([['Version',S.ver],['License','Apache License 2.0'],['Open source','AroundSend is free and open source. Anyone can read the code, report a problem or contribute on GitHub.'],['Developer','Zetheres Maverick']])+DEV+ext(REPO,'View source code','wide')+'</div>';
+const PRIVACY=()=>'<div class="doc"><h2>Privacy Policy</h2><p class="mu">Last updated: 24 December 2026</p><p>AroundSend is built to keep your files between your own devices.</p>'+docSec([['Data collection','AroundSend has no accounts, ads, analytics or tracking. The developer does not receive your files, messages or transfer history.'],['File transfers','Files and text go directly from one device to the other over your local network. They are not uploaded to a cloud server. With Encryption turned on, transfers use HTTPS. With it off, others on the same network may be able to read them.'],['What nearby devices see','While AroundSend is open, devices on your network can see your device name, model or operating system, hashtag and local IP address.'],['Stored on your device','Your settings, favorites and transfer history stay on your device. You can clear the history at any time.'],['Permissions','AroundSend asks only for the access it needs to find nearby devices and to read or save the files you choose.'],['Internet use','Checking for updates connects to the internet. That server can see your IP address. Your files are not sent.'],['Changes','If this policy changes, the new version will appear here with a new date.'],['Open source','AroundSend is open source, so anyone can check in the code how it handles your data. Questions or problems can be reported on GitHub.']])+ext(REPO+'/issues','Report an issue','wide')+'</div>';
+function draw(){
+const sc=S.last==S.view+S.tab?$('main').scrollTop:0;S.last=S.view+S.tab;
+const a=$('#app');a.className=S.view+(O.Animations?'':' still');
+TH[O.Theme].forEach((v,i)=>a.style.setProperty(['--win','--card','--line','--tx','--mu'][i],v));
+const light=O.Theme=='Light',deep=light&&O.Color=='Amber',hex=deep?'#8a6028':O.Color=='Custom'?O.Custom:C[O.Color];
+a.style.setProperty('--ac',light&&!deep?`color-mix(in srgb,${hex} 75%,#000)`:hex);
+// text on accent buttons: dark on pale colours, white on deep ones
+const lum=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255*(light&&!deep?.75:1)).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((t,c,i)=>t+c*[.2126,.7152,.0722][i],0);
+a.style.setProperty('--onac',lum>.18?'#171208':'#fff');a.style.color=TH[O.Theme][3];
+document.querySelectorAll('[data-v]').forEach(b=>b.className=b.dataset.v==S.view?'on':'');
+$('header').innerHTML=S.view=='desk'?`<span>AroundSend ${S.ver}</span><span>— ▢ ✕</span>`:'<span>9:41</span><span>Wi-Fi ▮▮▮</span>';
+$('nav').innerHTML=`<div class="brand">${logo}AroundSend</div><div class="tabs">`+Object.keys(V).filter(k=>!(S.view=='phone'&&k=='Guide')).map(k=>`<button data-t="${k}" aria-label="${k}" class="${k==S.tab?'on':''}">${ic(k)}<span>${k}</span></button>`).join('')+'</div>'+(S.view=='desk'?`<button class="upd" data-a="upd" aria-label="Check update">${ic('down')}Check update</button>`:'');
+$('main').innerHTML=V[S.tab]();$('main').scrollTop=sc}
+function modal(h){$('#modal').innerHTML=h?`<div role="dialog" aria-modal="true">${h}</div>`:'';$('#modal').style.display=h?'grid':'none'}
+const box=(h,extra='')=>modal(h+`<div class="acts">${extra}${btn('stop','Close')}</div>`);
+function stop(){clearInterval(timer);modal('')}
+const sec=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function transfer(p,files,inc,many){
+if(many)files=files.flatMap(f=>many.map(d=>[f[0],f[1],d]));
+clearInterval(timer);const size=total(files);T={done:0,time:0,paused:false};
+modal(`<h2>${inc?'Receive':'Send'} in progress</h2><div class="flow"><div class="end"><i>${ic(S.view=='desk'?'pc':'mob')}</i>You</div><div class="track"><div class="pipe ${inc?'rev':''}"><b></b><b></b><b></b></div></div><div class="end"><i>${ic(kind(p))}</i>${esc(p)}</div></div><div id="ring"><div class="ring"><span id="pct">0%</span><span class="mu">${many?files.length/many.length:files.length} file</span></div><div class="meter"></div></div>${many?many.map(d=>`<div class="md"><span>${d}</span><progress max="100" value="0"></progress></div>`).join(''):''}<div class="stats" id="st"></div><p class="mu" id="lost" role="status"></p><div class="acts">${btn('drop','Simulate drop')}${btn('stop','Cancel')}${btn('pause','Pause','pri')}</div>`);
+timer=setInterval(()=>{if(T.paused)return;
+const sp=38+Math.random()*14;T.time++;T.done=Math.min(size,T.done+sp/1000);const q=T.done/size*100;
+$('#pct').textContent=Math.floor(q)+'%';$('#ring').style.setProperty('--p',q);document.querySelectorAll('.md progress').forEach((m,i)=>m.value=Math.min(100,q*[1.25,1.1,1][i%3]));
+$('#st').innerHTML=[['Speed',sp.toFixed(1)+' MB/s'],['Transferred',T.done.toFixed(2)+' / '+size.toFixed(2)+' GB'],['Elapsed',sec(T.time)],['Remaining',sec((size-T.done)*1000/45)]].map(x=>`<div><p class="mu">${x[0]}</p>${x[1]}</div>`).join('');
+if(T.done>=size){clearInterval(timer);
+if(O['Save to history'])files.forEach(f=>S.hist.unshift([f[0],`${f[1]} GB, ${f[2]||p}`]));draw();
+O['Auto finish']?modal(''):box(`<svg class="done" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg><h2>Transfer complete</h2><p>${size.toFixed(2)} GB, time ${sec(T.time)}</p>`)}},60)}
+const offer=()=>modal(S.view=='desk'?`<div class="offer"><span class="ofava">${ic(kind(from))}</span><h2>${esc(from)}</h2><p class="mu">${pend.length} files incoming, ${total(pend).toFixed(2)} GB</p><div class="mini">${btn('verify',`<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg>Verify`)}${btn('options',`<svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4"/></svg>Options`)}</div><div class="two">${btn('stop','Decline')}${btn('ok','Accept','pri')}</div></div>`:`<div class="center">${ic(kind(from))}<h2>${esc(from)}</h2><p>${pend.length} files incoming, ${total(pend).toFixed(2)} GB</p><div class="mini">${btn('verify',`<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg>Verify`)}${btn('options',`<svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4"/></svg>Options`)}</div></div><div class="acts">${btn('stop','Decline')}${btn('ok','Accept','pri')}</div>`);
+function incoming(){clearInterval(timer);if(!O.Server)return box('<p>Server is stopped.</p>');
+wait=null;from=last||(S.view=='desk'?'Secret Mushroom':'Cosmic Panda');
+pend=[['trip.mp4',1.8],['photos.zip',.6],['notes.pdf',.02]];
+if(O['Require PIN'])return modal(`<h2>Enter PIN</h2><p class="mu">Demo PIN 1234</p><input id="in"><div class="acts">${btn('stop','Cancel')}${btn('pin','OK','pri')}</div>`);
+O['Quick save']||(O['Quick save for favorites']&&S.fav.includes(from))?transfer(from,pend,true):offer()}
+const update=()=>modal(`<div class="center up">${logo}<h2>Update 1.1.0 available</h2></div><div class="acts">${btn('stop','Later')}${btn('doupd','Update now','pri')}</div>`);
+const add=(n,g)=>{S.files.push([n,g]);draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,a=d.a;
+if(d.v){S.view=d.v;stop();draw();if(S.ver=='1.0.0')update();return}
+if(a=='rand'){O['Device name']=rname();saveName(O['Device name']);return draw()}
+if(a=='Guide'&&S.tab!='Guide')S.prev=S.tab;
+if(d.info)return details(d.info);
+if(d.dfav){S.fav=S.fav.includes(d.dfav)?S.fav.filter(x=>x!=d.dfav):[...S.fav,d.dfav];draw();return details(d.dfav)}
+if(d.dverify)return modal(`<div class="offer"><h2>Verify</h2><p class="mu">Check that the other screen shows the same code.</p><p class="who">${d.dverify}</p>${codeHTML(d.dverify)}<div class="acts"><button class="pri" data-info="${d.dverify}">It matches</button></div></div>`);
+if(a=='gback'){S.tab=S.prev||'Receive';return draw()}
+if(d.t){S.tab=d.t;return draw()}
+if(d.tg){O[d.tg]=!O[d.tg];return draw()}
+if(d.rm){S.files.splice(d.rm,1);return draw()}
+if(d.fav){S.fav=S.fav.includes(d.fav)?S.fav.filter(x=>x!=d.fav):[...S.fav,d.fav];return draw()}
+if(d.add=='Media'&&S.view=='phone')return modal(`<h2>Gallery</h2><div class="gal">${[0,1,2,3,4,5].map(i=>`<label style="--g:${i*55}"><input type="checkbox" value="${i}" aria-label="${i<4?'Photo':'Video'} ${i+1}"><span>${i<4?'Photo':'Video'} ${i+1}</span></label>`).join('')}</div><div class="acts">${btn('stop','Cancel')}${btn('gshare','Share via AroundSend','pri')}</div>`);
+if(d.add){if(d.add=='Text')return modal(`<h2>Text</h2><input id="in"><div class="acts">${btn('stop','Cancel')}${btn('text','Add','pri')}</div>`);
+return add(...{File:['report.pdf',.01],Media:['holiday.mp4',1.4],Folder:['Project folder',.8],Paste:['Clipboard text',.001],App:['game.apk',.3],Screenshot:['screen.png',.003]}[d.add])}
+if(d.send){if(!S.files.length)return box('<p>Select something first.</p>');last=d.send;wait={peer:d.send,label:d.send};return waiting()}
+if(a=='stop'){wait=null;return stop()}
+if(a=='accepted'){const w=wait;wait=null;transfer(w.label,S.files.splice(0),false,w.many);return draw()}
+if(a=='many'){if(!S.files.length)return box('<p>Select something first.</p>');return modal(`<h2>Send to multiple</h2>${peers().map(p=>p.n).map(d=>`<label class="row"><input type="checkbox" class="pk" value="${d}" checked><div>${d}</div></label>`).join('')}<div class="acts">${btn('stop','Cancel')}${btn('sendmany','Send','pri')}</div>`)}
+if(a=='sendmany'){const k=[...document.querySelectorAll('.pk:checked')].map(x=>x.value);if(!k.length)return;wait={peer:k[0],label:k.length+' devices',many:k};return waiting()}
+if(a=='gshare'){const k=[...document.querySelectorAll('.gal :checked')];if(!k.length)return;k.forEach(x=>S.files.push(x.value<4?['IMG_'+x.value+'.jpg',.004]:['VID_'+x.value+'.mp4',.35]));modal('');S.tab='Send';return draw()}
+if(a=='qrc')return modal(`<h2 class="c">QR Connect</h2>${qrsvg()}<p class="mu c">Scan this from the other device. Demo QR.</p><div class="acts">${btn('stop','Cancel')}${btn('scanned','Simulate scan','pri')}</div>`);
+if(a=='scanned'){S.qrdev=true;draw();return box('<h2>Connected</h2><p>Gentle Lychee is now in Nearby devices.</p>')}
+if(a=='drop'){T.paused=true;$('.pipe').classList.add('paused');$('#lost').textContent='Connection lost at '+T.done.toFixed(2)+' GB. Resume continues from here.';$('[data-a=pause]').textContent='Resume';return}
+if(a=='pause'){T.paused=!T.paused;b.textContent=T.paused?'Resume':'Pause';if(!T.paused)$('#lost').textContent='';return $('.pipe').classList.toggle('paused',T.paused)}
+if(a=='inc')return incoming();
+if(a=='pin')return $('#in').value=='1234'?offer():$('#in').select();
+if(a=='ok')return transfer(from,pend,true);
+if(a=='verify'){const l=wait?(wait.many||[wait.peer]):[from];return modal(`<div class="offer"><h2>Verify</h2><p class="mu">Check that the other screen shows the same code.</p>${l.map(n=>`<p class="who">${esc(n)}</p>${codeHTML(n)}`).join('')}<div class="acts">${btn('back','It matches','pri')}</div></div>`)}
+if(a=='options')return modal(`<h2>Choose files</h2>${pend.map((f,i)=>`<label class="row"><input type="checkbox" checked value="${i}"><div>${f[0]}</div></label>`).join('')}<p class="mu">Save to: ${esc(O['Save folder'])}</p><div class="acts">${btn('pick','OK','pri')}</div>`);
+if(a=='pick'){const k=[...document.querySelectorAll('#modal :checked')].map(x=>+x.value);if(k.length)pend=pend.filter((_,i)=>k.includes(i));return offer()}
+if(a=='back')return wait?waiting():offer();
+if(a=='text'){const v=$('#in').value.trim();modal('');if(v)add(v,.001);return}
+if(a=='hist'){S.tab='History'}else if(a=='tab-set'){S.tab='Settings'}else if(a=='Guide'){S.tab='Guide'}
+else if(a=='clear')S.hist=[];else if(a=='adv')S.adv=!S.adv;else if(a=='server')O.Server=!O.Server;else if(a=='restart'){O.Server=true;box('<p>Server restarted.</p>')}
+else if(a=='info')return box(`<h2>Device info</h2><p>IP ${S.ip}<br>Port ${esc(O.Port)}<br>Name ${esc(O['Device name'])}</p>`);
+else if(a=='link')return box(`<h2>Share via link</h2><p>Open in the other browser:</p><div class="row">http://${S.ip}:${esc(O.Port)}</div><p class="mu">Encryption, auto accept and PIN are in Settings.</p>`,btn('copy','Copy')+btn('qr','QR'));
+else if(a=='copy'){b.textContent='Copied';return}
+else if(a=='qr')return box(`<h2 class="c">QR</h2>${qrsvg()}<p class="mu c">Demo QR, not scannable.</p>`);
+else if(a=='scan'){box('<div class="radar"><u></u><u></u><u></u></div><p class="center">Searching…</p>');return}
+else if(a=='ip')return box('<h2>Send to IP address</h2><input placeholder="192.168.0.20"><p class="mu">Demo: no connection is made.</p>');
+else if(a=='favs')return box('<h2>Favorites</h2><p>'+(S.fav.map(esc).join('<br>')||'No favorites yet')+'</p>');
+else if(a=='trouble')return box('<h2>Device not showing?</h2><p>Same Wi-Fi, AP isolation off, port allowed, VPN off.</p>');
+else if(a=='About')return box(ABOUT());
+else if(a=='Support')return box('<h2>Support</h2><p>Star us on GitHub. Donation link coming later.</p>');
+else if(a=='Privacy')return box(PRIVACY());
+else if(a=='Changelog')return box('<h2>Changelog</h2><p>1.0.0: first release.</p>');
+else if(a=='upd')return S.ver=='1.0.0'?update():box('<p>You are up to date.</p>');
+else if(a=='doupd'){let p=0;modal('<h2>Updating</h2><div class="bar"><span id="fill" style="width:0"></span></div>');timer=setInterval(()=>{p+=4;$('#fill').style.width=p+'%';if(p>=100){clearInterval(timer);S.ver='1.1.0';draw();box('<p>1.1.0 installed.</p>')}},80);return}
+draw()});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(k){if(k=='Device name'){const n=e.target.value.trim();if(!n)return draw();O[k]=n;saveName(n)}else O[k]=e.target.value;draw()}});
+$('#app').addEventListener('dragover',e=>e.preventDefault());
+$('#app').addEventListener('drop',e=>{e.preventDefault();S.tab='Send';for(const f of e.dataTransfer.files)S.files.push([f.name,+(f.size/1e9).toFixed(3)||.001]);draw()});
+draw();
+</script>
+<script src="bridge.js"></script>
+</body>
+</html>
